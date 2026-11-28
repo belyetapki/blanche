@@ -26,9 +26,18 @@ class KillswitchTests(unittest.TestCase):
         active, remembered = killswitch.select_servers(established, starting, set())
         self.assertEqual(remembered, {"203.0.113.10"})
         self.assertIn("203.0.113.10", active)
-        self.assertNotIn("198.51.100.30", active)
+        self.assertIn("198.51.100.30", active)
+        self.assertNotIn("198.51.100.30", remembered)
         self.assertNotIn("192.168.1.1", active)
         self.assertNotIn("1.1.1.1", active)
+
+    def test_new_server_is_allowed_before_it_is_busy(self):
+        active, remembered = killswitch.select_servers(
+            {"203.0.113.20": 2}, set(), {"203.0.113.10"}
+        )
+        self.assertIn("203.0.113.20", active)
+        self.assertIn("203.0.113.10", active)
+        self.assertEqual(remembered, {"203.0.113.10"})
 
     def test_new_dial_is_allowed_without_becoming_the_saved_server(self):
         established, starting = killswitch.parse_lsof(LSOF)

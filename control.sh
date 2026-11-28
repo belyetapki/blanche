@@ -21,6 +21,10 @@ case "$ACTION" in
       "$SRC/install.sh"
       exit 0
     fi
+    if [[ -f "$SRC/blanc-killswitch.py" ]]; then
+      cp "$SRC/blanc-killswitch.py" /usr/local/libexec/blanc-killswitch.py
+      chmod 755 /usr/local/libexec/blanc-killswitch.py
+    fi
     launchctl enable system/dev.blanc.killswitch || true
     launchctl bootstrap system "$PLIST" 2>/dev/null || true
     launchctl kickstart -k system/dev.blanc.killswitch

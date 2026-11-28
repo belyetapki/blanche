@@ -102,10 +102,14 @@ def parse_lsof(text):
 
 
 def select_servers(established, starting, remembered):
-    """The tunnel server is the address with many sockets. One-off peers are not kept."""
+    """Remember only a busy tunnel address, but keep a new address open while it connects.
+
+    A server move often starts with one or two sockets. Blocking those sockets
+    means the new address can never reach the threshold and the tunnel dies.
+    """
     tunnel = {ip for ip, count in established.items() if count >= 5}
     remembered = set(tunnel) if tunnel else set(remembered)
-    active = set(tunnel) | set(starting) | remembered
+    active = set(established) | set(starting) | remembered
     return active, remembered
 
 
@@ -178,7 +182,20 @@ def save_state(servers):
         handle.write("\n".join(sorted(servers)) + ("\n" if servers else ""))
 
 
+def disarm_rules_file():
+    """Leave a file that a later pf reload cannot turn back into a block."""
+    text = "pass out quick inet proto udp from any port 68 to any port 67 keep state\n"
+    tmp = RULES + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, RULES)
+    except OSError as exc:
+        log(str(exc))
+
+
 def clear_anchor():
+    disarm_rules_file()
     run(["/sbin/pfctl", "-a", ANCHOR, "-F", "all"])
 
 
