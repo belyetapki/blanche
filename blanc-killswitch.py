@@ -122,6 +122,40 @@ def socket_servers():
     return parse_lsof(listed.stdout)
 
 
+def public_destinations(text):
+    """Public peers of a side channel such as Tailscale. They are not a VPN server."""
+    found = set()
+    for line in text.splitlines():
+        if "->" not in line:
+            continue
+        if "ESTABLISHED" not in line and "SYN_SENT" not in line and "UDP" not in line:
+            continue
+        name = next((part for part in line.split() if "->" in part), "")
+        if "->" not in name:
+            continue
+        left, right = name.split("->", 1)
+        src, dst = host_of(left), host_of(right.split(" ", 1)[0])
+        if skip_source(src) or skip_dest(dst):
+            continue
+        found.add(dst)
+    return found
+
+
+def with_side_channel(active, remembered, peers):
+    return set(active) | set(peers), set(remembered)
+
+
+def tailscale_peers():
+    found = run(["/usr/bin/pgrep", "-f", "io.tailscale.ipn.macsys.network-extension"])
+    peers = set()
+    for pid in found.stdout.split():
+        if not pid.isdigit():
+            continue
+        listed = run(["/usr/sbin/lsof", "-nP", "-a", "-p", pid, "-i"])
+        peers |= public_destinations(listed.stdout)
+    return peers
+
+
 def physical_interfaces():
     listed = run(["/usr/sbin/networksetup", "-listallhardwareports"])
     names = re.findall(r"Device: (\S+)", listed.stdout)
@@ -144,6 +178,8 @@ def write_rules(servers):
         "pass out quick inet from any to 172.16.0.0/12 keep state",
         "pass out quick inet from any to 192.168.0.0/16 keep state",
         "pass out quick inet from any to 169.254.0.0/16 keep state",
+        "pass out quick inet from any to 100.64.0.0/10 keep state",
+        "pass out quick inet6 from any to fd7a:115c:a1e0::/48 keep state",
     ]
     for server in sorted(servers, key=lambda item: (":" in item, item)):
         family = "inet6" if ":" in server else "inet"
@@ -208,6 +244,7 @@ def main():
         while True:
             established, starting = socket_servers()
             active, next_remembered = select_servers(established, starting, remembered)
+            active, next_remembered = with_side_channel(active, next_remembered, tailscale_peers())
             if next_remembered != remembered:
                 remembered = next_remembered
                 save_state(remembered)

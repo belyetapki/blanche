@@ -50,6 +50,16 @@ class KillswitchTests(unittest.TestCase):
         self.assertEqual(active, {"203.0.113.10"})
         self.assertEqual(remembered, {"203.0.113.10"})
 
+    def test_tailscale_peer_is_allowed_without_replacing_the_server(self):
+        listed = "tail 1 root 5u IPv4 0x1 0t0 UDP 192.0.2.11:41641->203.0.113.50:41641\n"
+        peers = killswitch.public_destinations(listed)
+        active, remembered = killswitch.with_side_channel(
+            {"203.0.113.10"}, {"203.0.113.10"}, peers
+        )
+        self.assertEqual(peers, {"203.0.113.50"})
+        self.assertIn("203.0.113.50", active)
+        self.assertEqual(remembered, {"203.0.113.10"})
+
     def test_private_and_tunnel_addresses_are_ignored(self):
         self.assertTrue(killswitch.skip_dest("192.168.1.1"))
         self.assertTrue(killswitch.skip_dest("198.18.0.1"))
