@@ -160,12 +160,13 @@ def physical_interfaces():
     listed = run(["/usr/sbin/networksetup", "-listallhardwareports"])
     names = re.findall(r"Device: (\S+)", listed.stdout)
     present = set(run(["/sbin/ifconfig", "-l"]).stdout.split())
-    extra = [n for n in ("awdl0", "llw0", "bridge0") if n in present]
+    extra = [n for n in ("bridge0",) if n in present]
     out = []
     for name in names + extra:
-        if name.startswith(("utun", "lo", "gif", "stf", "awdl", "llw", "bridge", "ap", "anpi")):
-            if name not in ("awdl0", "llw0", "bridge0"):
-                continue
+        if name.startswith(("utun", "lo", "gif", "stf", "awdl", "llw", "ap", "anpi")):
+            continue
+        if name.startswith("bridge") and name != "bridge0":
+            continue
         if name in present and name not in out:
             out.append(name)
     return out or ["en0"]
