@@ -407,7 +407,7 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let color: NSColor = monochrome ? .black : statusColor
         let connectedSymbol = monochrome && leaking ? "exclamationmark.shield" : "shield.fill"
         let symbolName = connected ? connectedSymbol : "shield.slash.fill"
-        let config = NSImage.SymbolConfiguration(pointSize: bordered ? 11 : 13, weight: .medium)
+        let config = NSImage.SymbolConfiguration(pointSize: bordered ? 12 : 13, weight: .medium)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "VPN")?
             .withSymbolConfiguration(config)
