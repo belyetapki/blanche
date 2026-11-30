@@ -21,6 +21,8 @@ enum BlancheMain {
 }
 
 final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private static let monochromeKey = "monochromeMenuBarIcon"
+    private var monochrome = UserDefaults.standard.bool(forKey: StatusApp.monochromeKey)
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var timer: Timer?
     private var snapshot = Snapshot.empty
@@ -85,7 +87,7 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func applyIcon() {
         let armed = snapshot.filterRunning
-        let image = Self.badge(
+        let image = badge(
             connected: snapshot.connected,
             leaking: !snapshot.bypassPeers.isEmpty,
             bordered: armed,
@@ -98,6 +100,7 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.imageScaling = .scaleNone
         item.button?.title = ""
         item.button?.attributedTitle = NSAttributedString()
+        item.button?.setAccessibilityLabel("Blanche")
         if let dropMessage {
             item.button?.toolTip = dropMessage + "\n" + snapshot.menuText
         } else {
@@ -150,6 +153,10 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let update = NSMenuItem(title: "Обновить", action: #selector(updateNow), keyEquivalent: "r")
         update.target = self
         menu.addItem(update)
+        let appearance = NSMenuItem(title: "Монохромный значок", action: #selector(toggleMonochrome), keyEquivalent: "")
+        appearance.target = self
+        appearance.state = monochrome ? .on : .off
+        menu.addItem(appearance)
         let about = NSMenuItem(title: "О приложении", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
@@ -159,6 +166,14 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func ignore() {}
+
+    @objc private func toggleMonochrome(_ sender: NSMenuItem) {
+        monochrome.toggle()
+        UserDefaults.standard.set(monochrome, forKey: Self.monochromeKey)
+        sender.state = monochrome ? .on : .off
+        applyIcon()
+        aboutWindow?.contentView = aboutContent()
+    }
 
     @objc func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
@@ -191,29 +206,31 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         stack.addArrangedSubview(aboutText("Значок в строке меню следит за BlancVPN и kill switch."))
         stack.addArrangedSubview(aboutHeading("Значки в строке меню"))
         stack.addArrangedSubview(aboutRow(
-            Self.badge(connected: true, leaking: false, bordered: false, country: "Великобритания", alert: false),
-            "Зелёный щит — VPN подключён, соединений мимо туннеля нет. Надпись справа — страна выходного адреса. Обводки нет: kill switch выключен."
+            badge(connected: true, leaking: false, bordered: false, country: "Великобритания", alert: false),
+            "\(monochrome ? "Сплошной" : "Зелёный") щит — VPN подключён, соединений мимо туннеля нет. Справа указана страна выхода. Щит без рамки означает, что kill switch выключен."
         ))
         stack.addArrangedSubview(aboutRow(
-            Self.badge(connected: true, leaking: false, bordered: true, country: "Великобритания", alert: false),
-            "Зелёная обводка — kill switch запущен и фильтр действительно работает."
+            badge(connected: true, leaking: false, bordered: true, country: "Великобритания", alert: false),
+            "Рамка вокруг значка — kill switch включён."
         ))
         stack.addArrangedSubview(aboutRow(
-            Self.badge(connected: true, leaking: true, bordered: true, country: "Великобритания", alert: false),
-            "Оранжевый щит — VPN подключён, но есть соединение мимо туннеля."
+            badge(connected: true, leaking: true, bordered: true, country: "Великобритания", alert: false),
+            monochrome
+                ? "Щит с восклицательным знаком — у BlancVPN есть соединения мимо туннеля."
+                : "Оранжевый щит — у BlancVPN есть соединения мимо туннеля."
         ))
         stack.addArrangedSubview(aboutRow(
-            Self.badge(connected: false, leaking: false, bordered: true, country: "", alert: false),
-            "Красный перечёркнутый щит — VPN отключён. Страна в этот момент не показывается."
+            badge(connected: false, leaking: false, bordered: true, country: "", alert: false),
+            "Перечёркнутый щит — VPN отключён. Страна в этот момент не показывается."
         ))
         stack.addArrangedSubview(aboutRow(
-            Self.badge(connected: true, leaking: false, bordered: true, country: "Великобритания", alert: true),
-            "Красная точка — VPN отключался и kill switch закрывал интернет. Точка остаётся, пока вы не откроете меню, даже если баннер спрятал режим «Не беспокоить»."
+            badge(connected: true, leaking: false, bordered: true, country: "Великобритания", alert: true),
+            "Точка на щите — VPN отключался и kill switch закрывал интернет. Точка остаётся, пока вы не откроете меню, даже если баннер спрятал режим «Не беспокоить»."
         ))
 
         stack.addArrangedSubview(aboutHeading("Строки меню"))
         stack.addArrangedSubview(aboutText(
-            "Галочка у Kill switch означает, что фильтр сейчас включён. Set VPN запускает вашу команду включения VPN. «Сервер» — адрес входа в туннель. «Страна» — страна выхода. «Мимо туннеля» — прямые соединения самого Blanc; одно такое соединение не открывает весь интернет. «Разрешено» — адреса, которые kill switch пропускает, обычно только сервер туннеля. Красная строка вверху меню — то же событие, что и красная точка."
+            "Галочка у Kill switch означает, что фильтр сейчас включён. Set VPN запускает вашу команду включения VPN. «Сервер» — адрес входа в туннель. «Страна» — страна выхода. «Мимо туннеля» — прямые соединения самого Blanc; одно такое соединение не открывает весь интернет. «Разрешено» — адреса, которые kill switch пропускает, обычно только сервер туннеля. Строка об обрыве вверху меню — то же событие, что и точка."
         ))
 
         let container = NSView()
@@ -384,31 +401,34 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 
-    private static func badge(connected: Bool, leaking: Bool, bordered: Bool, country: String, alert: Bool) -> NSImage {
-        let color: NSColor = connected ? (leaking ? .systemOrange : .systemGreen) : .systemRed
-        let symbolName = connected ? "shield.fill" : "shield.slash.fill"
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+    private func badge(connected: Bool, leaking: Bool, bordered: Bool, country: String, alert: Bool) -> NSImage {
+        let monochrome = self.monochrome
+        let statusColor: NSColor = connected ? (leaking ? .systemOrange : .systemGreen) : .systemRed
+        let color: NSColor = monochrome ? .black : statusColor
+        let connectedSymbol = monochrome && leaking ? "exclamationmark.shield" : "shield.fill"
+        let symbolName = connected ? connectedSymbol : "shield.slash.fill"
+        let config = NSImage.SymbolConfiguration(pointSize: bordered ? 12 : 13, weight: .medium)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "VPN")?
             .withSymbolConfiguration(config)
         let caption = country.isEmpty ? nil : NSAttributedString(
             string: country,
             attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                 .foregroundColor: color,
             ]
         )
         let symbolWidth = symbol?.size.width ?? 14
         let textWidth = caption?.size().width ?? 0
         let gap: CGFloat = caption == nil ? 0 : 4
-        let padX: CGFloat = bordered ? 5 : 1
+        let padX: CGFloat = bordered ? 8 : 1
         let width = ceil(padX * 2 + symbolWidth + gap + textWidth)
         let image = NSImage(size: NSSize(width: max(width, 16), height: 18), flipped: false) { rect in
             if bordered {
-                let box = rect.insetBy(dx: 0.75, dy: 1.25)
+                let box = rect.insetBy(dx: 0.5, dy: 1.5)
                 let path = NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5)
-                NSColor.systemGreen.setStroke()
-                path.lineWidth = 1.25
+                (monochrome ? NSColor.black : .systemGreen).setStroke()
+                path.lineWidth = 1
                 path.stroke()
             }
             var x = padX
@@ -418,7 +438,8 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 x += symbol.size.width + gap
             }
             if let caption {
-                let origin = NSPoint(x: x, y: (rect.height - caption.size().height) / 2)
+                // Optically center the visible letters within the frame.
+                let origin = NSPoint(x: x, y: (rect.height - caption.size().height) / 2 + 1)
                 caption.draw(at: origin)
             }
             if alert {
@@ -429,14 +450,22 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     width: diameter,
                     height: diameter
                 )
-                NSColor.white.setFill()
-                NSBezierPath(ovalIn: badge.insetBy(dx: -1.3, dy: -1.3)).fill()
-                NSColor.systemRed.setFill()
+                let halo = NSBezierPath(ovalIn: badge.insetBy(dx: -1.3, dy: -1.3))
+                if monochrome {
+                    NSGraphicsContext.saveGraphicsState()
+                    halo.addClip()
+                    halo.bounds.fill(using: .clear)
+                    NSGraphicsContext.restoreGraphicsState()
+                } else {
+                    NSColor.white.setFill()
+                    halo.fill()
+                }
+                (monochrome ? NSColor.black : .systemRed).setFill()
                 NSBezierPath(ovalIn: badge).fill()
             }
             return true
         }
-        image.isTemplate = false
+        image.isTemplate = monochrome
         return image
     }
 }
