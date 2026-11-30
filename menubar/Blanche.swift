@@ -407,28 +407,28 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let color: NSColor = monochrome ? .black : statusColor
         let connectedSymbol = monochrome && leaking ? "exclamationmark.shield" : "shield.fill"
         let symbolName = connected ? connectedSymbol : "shield.slash.fill"
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+        let config = NSImage.SymbolConfiguration(pointSize: bordered ? 11 : 13, weight: .medium)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "VPN")?
             .withSymbolConfiguration(config)
         let caption = country.isEmpty ? nil : NSAttributedString(
             string: country,
             attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
                 .foregroundColor: color,
             ]
         )
         let symbolWidth = symbol?.size.width ?? 14
         let textWidth = caption?.size().width ?? 0
         let gap: CGFloat = caption == nil ? 0 : 4
-        let padX: CGFloat = bordered ? 5 : 1
+        let padX: CGFloat = bordered ? 8 : 1
         let width = ceil(padX * 2 + symbolWidth + gap + textWidth)
         let image = NSImage(size: NSSize(width: max(width, 16), height: 18), flipped: false) { rect in
             if bordered {
-                let box = rect.insetBy(dx: 0.75, dy: 1.25)
+                let box = rect.insetBy(dx: 0.5, dy: 1.5)
                 let path = NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5)
                 (monochrome ? NSColor.black : .systemGreen).setStroke()
-                path.lineWidth = 1.25
+                path.lineWidth = 1
                 path.stroke()
             }
             var x = padX
@@ -438,7 +438,8 @@ final class StatusApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 x += symbol.size.width + gap
             }
             if let caption {
-                let origin = NSPoint(x: x, y: (rect.height - caption.size().height) / 2)
+                // Optically center the visible letters within the frame.
+                let origin = NSPoint(x: x, y: (rect.height - caption.size().height) / 2 + 1)
                 caption.draw(at: origin)
             }
             if alert {
